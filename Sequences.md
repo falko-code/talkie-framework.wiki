@@ -37,18 +37,22 @@ Talkie содержит продвинутое API для использован
 Может быть такая ситуация когда у нас есть последовательность, например с типом IReadOnlySequence:
 
 ```C#
-IReadOnlySequence<int> numbers = new FrozenSequence<int>([1, 2, 3]);
+IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
 ```
 
 Если ее перебрать на прямую, мы получим куда более низкую производительность итератора в коде как ниже:
 
 ```C#
+IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
+
 foreach (var number in numbers) _ = number;
 ```
 
 Рекомендуется пытаться кастить последовательность к оригинальному ее типу, каждый раз перед перебором (а еще лучше хранить ее в оригинальном типе):
 
 ```C#
+IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
+
 if (numbers is FrozenSequence castedNumbers)
 {
     foreach (var number in castedNumbers) _ = number;
@@ -64,6 +68,8 @@ else
 Если мы не знаем точный типо последовательности, то нужно использовать Sequencing метод для LINQ операций:
 
 ```C#
+IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
+
 numbers.Sequencing().ForEach(number => _ number);
 ```
 
@@ -74,7 +80,7 @@ numbers.Sequencing().ForEach(number => _ number);
 ```C#
 async Task Async()
 {
-    var numbers = new FrozenSequence<int>([1, 2, 3]);
+    var numbers = new FrozenSequence<int>(1, 2, 3);
 
     foreach (var number in numbers) _ = number;
 }
@@ -87,7 +93,7 @@ async Task Async()
 ```C#
 async Task Async()
 {
-    var numbers = new FrozenSequence<int>([1, 2, 3]);
+    var numbers = new FrozenSequence<int>(1, 2, 3);
 
     numbers.ForEach(number => _ number);
 }
@@ -98,7 +104,7 @@ async Task Async()
 ```C#
 async Task Async()
 {
-    var numbers = new FrozenSequence<int>([1, 2, 3]);
+    var numbers = new FrozenSequence<int>(1, 2, 3);
 
     foreach (var number in numbers.AsEnumerable()) _ = number;
 }
@@ -111,7 +117,7 @@ async Task Async()
 ```C#
 async Task Async()
 {
-    var numbers = new FrozenSequence<int>([1, 2, 3]);
+    var numbers = new FrozenSequence<int>(1, 2, 3);
 
     Parallel.ForEach(numbers, (number, _) => _ number);
     await Parallel.ForEachAsync(numbers, (number, _) => _ number);
@@ -123,9 +129,48 @@ async Task Async()
 ```C#
 async Task Async()
 {
-    var numbers = new FrozenSequence<int>([1, 2, 3]);
+    var numbers = new FrozenSequence<int>(1, 2, 3);
 
     numbers.Parallelize().ForEach((number, _) => _ number);
     await numbers.Parallelize().ForEachAsync((number, _) => _ number);
 }
+```
+
+## Правильное создание FrozenSequence
+
+Если вы хотите создать новую FrozenSequence, из компилируемой последовательности, используйте стандартный конструктор:
+
+```C#
+var numbers = new FrozenSequence<int>(1, 2, 3);
+```
+
+Вот так писать нельзя - FrozenSequence сохранит объект на прямую, не дублируя его!
+
+```C#
+var array = new int[] { 1, 2, 3 };
+var numbers = new FrozenSequence<int>(array);
+
+// ...
+
+array[0] = 3;
+```
+
+Для таких ситуаций, как и при создании FrozenSequence не из массива, используйте метод From:
+
+```C#
+var array = new int[] { 1, 2, 3 };
+
+var numbers = FrozenSequence<int>.From(array);
+
+// ...
+
+array[0] = 3;
+```
+
+Если вы хотите преобразовать один объект в FrozenSequence, используйте метод ToFrozenSequence (такой же есть для Sequence - ToSequence):
+
+```C#
+var array = new int[] { 1, 2, 3 };
+
+var numbers = array.ToFrozenSequence();
 ```
