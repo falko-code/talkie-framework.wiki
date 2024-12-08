@@ -3,3 +3,5 @@
 ### [Getting Started](https://github.com/falko-team/talkie)
 
 ### Deep Divers
+
+#### [Sequences](Sequences)
