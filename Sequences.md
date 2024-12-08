@@ -28,6 +28,104 @@ FrozenSequence - это последовательность которая хр
 
 FrozenSequence в переборе быстрее любого массива, List, и тем более LinkedList. Она супер быстрая. Скорость перебора элементов в ней равна скорости перебора элементов в ReadOnlySpan, но при этом она никак не зависит от ref структур.
 
-# Правильное использование коллекций
+# Правильное использование последовательностей
 
-Talkie содержит продвинутое API для использования, чтобы достигать более быстрого, или простого результата в коде. Ниже будут написаны рекомендации, как это делать:
+Talkie содержит продвинутое API для использования последовательностей, чтобы достигать более быстрого, или простого результата в коде. Ниже будут написаны рекомендации, как это делать:
+
+## Linq в последовательностей с не оригинальным типом
+
+Может быть такая ситуация когда у нас есть последовательность, например с типом IReadOnlySequence:
+
+```C#
+IReadOnlySequence<int> numbers = new FrozenSequence<int>([1, 2, 3]);
+```
+
+Если ее перебрать на прямую, мы получим куда более низкую производительность итератора в коде как ниже:
+
+```C#
+foreach (var number in numbers) _ = number;
+```
+
+Рекомендуется пытаться кастить последовательность к оригинальному ее типу, каждый раз перед перебором (а еще лучше хранить ее в оригинальном типе):
+
+```C#
+if (numbers is FrozenSequence castedNumbers)
+{
+    foreach (var number in castedNumbers) _ = number;
+}
+else
+{
+    foreach (var number in numbers) _ = number;
+}
+```
+
+Это относится к всем LINQ методам!
+
+Если мы не знаем точный типо последовательности, то нужно использовать Sequencing метод для LINQ операций:
+
+```C#
+numbers.Sequencing().ForEach(number => _ number);
+```
+
+## Перебор FrozenSequence в асинхронном методе
+
+Если мы захотим перебрать FrozenSequence в асинхронном методе, мы не сможем скомпилировать этот код:
+
+```C#
+async Task Async()
+{
+    var numbers = new FrozenSequence<int>([1, 2, 3]);
+
+    foreach (var number in numbers) _ = number;
+}
+```
+
+Есть несколько способов решить это проблему:
+
+### Использовать ForEach метод (самый быстрый способ)
+
+```C#
+async Task Async()
+{
+    var numbers = new FrozenSequence<int>([1, 2, 3]);
+
+    numbers.ForEach(number => _ number);
+}
+```
+
+### Сделать каст к Enumerable
+
+```C#
+async Task Async()
+{
+    var numbers = new FrozenSequence<int>([1, 2, 3]);
+
+    foreach (var number in numbers.AsEnumerable()) _ = number;
+}
+```
+
+## Перечисление последовательности параллельно
+
+Для того чтобы в Talkie перечислять последовательности параллельно, можно использовать как и стандартный Parallel.ForEach:
+
+```C#
+async Task Async()
+{
+    var numbers = new FrozenSequence<int>([1, 2, 3]);
+
+    Parallel.ForEach(numbers, (number, _) => _ number);
+    await Parallel.ForEachAsync(numbers, (number, _) => _ number);
+}
+```
+
+Но лучше всего собственную реализация через Parallelize метод:
+
+```C#
+async Task Async()
+{
+    var numbers = new FrozenSequence<int>([1, 2, 3]);
+
+    numbers.Parallelize().ForEach((number, _) => _ number);
+    await numbers.Parallelize().ForEachAsync((number, _) => _ number);
+}
+```
