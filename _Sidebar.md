@@ -1,7 +1,7 @@
 <img src="https://github.com/falko-team/talkie/blob/development/Icon512.png?raw=true" />
 
-### Getting Started
+## Getting Started
 
 - **[ReadMe](ReadMe.md)**
 
-### Deep Divers
+## Deep Divers
