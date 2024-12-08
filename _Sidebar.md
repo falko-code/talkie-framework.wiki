@@ -1,4 +1,4 @@
-<img src="https://github.com/falko-team/talkie/blob/development/Icon512.png?raw=true" />
+<img src="https://github.com/falko-team/talkie/blob/development/Logo512.png?raw=true" />
 
 ### Getting Started
 
