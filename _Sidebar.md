@@ -7,4 +7,4 @@
 
 ### Deep Divers
 
-#### [Sequences](Sequences)
+#### [Sequences](Sequences) [(RU)](Sequences (RU))
