@@ -113,9 +113,7 @@ async Task Async()
 
 6. **Правильное создание FrozenSequence**
 
-При создании новой [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs) из коллекции:
-
-Используйте стандартный конструктор:
+При создании новой [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs) из статической последовательности используйте конструктор:
 
 ```C#
 var numbers = new FrozenSequence<int>(1, 2, 3);
