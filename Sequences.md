@@ -1,59 +1,59 @@
-# Причины добавления своих коллекций
+## Reasons for Adding Custom Collections
 
-В Talkie (как и во многих других проектах) часто возникает необходимость создать коллекцию один раз, чтобы в дальнейшем её только перебирать. Кроме того, иногда требуется параллельно перебирать элементы в коллекции.
+In Talkie, as in many other projects, there is often a need to create a collection once and then only [iterate](https://learn.microsoft.com/en-us/dotnet/api/system.collections.ienumerator?view=net-9.0) over it in the future. Additionally, sometimes it's necessary to [parallelize](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel?view=net-9.0) the iteration of elements in a [collection](https://learn.microsoft.com/en-us/dotnet/api/system.collections?view=net-9.0).
 
-В .NET существуют стандартные типы данных для этих целей, такие как List, LinkedList и Array. У каждого из них есть свои преимущества и недостатки. Например, их скорость перебора через итераторы оставляет желать лучшего. Что касается добавления, то LinkedList медленный при переборе и не слишком быстрый при добавлении. Что касается List, то он потребляет многовато лишней оперативной памяти (из-за резервирования места для будущих элементов) и может вызывать шатеринг раз в некоторое время, когда внутренний массив пересоздаётся.
+In .NET, there are standard [data types](https://learn.microsoft.com/en-us/dotnet/api/system.collections?view=net-9.0) for these purposes, such as [List](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1?view=net-9.0), [LinkedList](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.linkedlist-1?view=net-9.0), and [Array](https://learn.microsoft.com/en-us/dotnet/api/system.array?view=net-9.0). Each of them has its advantages and disadvantages. For example, their iteration speed via iterators leaves much to be desired. [LinkedList](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.linkedlist-1?view=net-9.0) is especially slow when iterating and not very fast when adding. As for [List](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1?view=net-9.0), it consumes excess memory (due to reserving space for future elements) and can cause lags when the internal array is recreated.
 
-Что касается параллельного перебора элементов через Parallel класс, то стандартный Partitioner имеет универсальную реализацию для большинства коллекций, но для большей части коллекций, это можно сделать куда быстрее и равномернее распределяя направление разные потоки.
+For [parallel iteration](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel?view=net-9.0) of elements via the [Parallel](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel?view=net-9.0) class, the standard [Partitioner](https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.partitioner-1?view=net-9.0) has a universal implementation for [most collections](https://learn.microsoft.com/en-us/dotnet/api/system.collections?view=net-9.0). However, for certain cases, it is possible to achieve higher performance by evenly distributing the data between threads.
 
-Исходя из того что написано выше, и чтобы решить эти проблемы, в Talkie были добавленные свои собственные коллекции, которые называются Sequences (последовательности). 
+To address these issues, custom collections called [Sequences](https://github.com/falko-team/talkie-framework/tree/main/Sources/Falko.Talkie.Core/Sequences) (sequences) were added to Talkie.
 
-# Реализация последовательностей
+## Sequence Implementation
 
-Любая последовательность реализует интерфейс IReadOnlySequence, или ISequence. IReadOnlySequence позволяет только обращаться для чтения элементов из коллекции, а ISequence в добавок и добавлять их в нее.
+Any sequence implements the [IReadOnlySequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/IReadOnlySequence.cs) or [ISequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/ISequence.cs) interface.
 
-IReadOnlySequence наследуется от IReadOnlyCollection и IParallelEnumerable инерфейсов. IParallelEnumerable интерфейс позволяет перебирать колекцию через один и тот же итератор в нескольких потоках одновременно.
+[IReadOnlySequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/IReadOnlySequence.cs) allows only reading elements from the collection.
 
-В Talkie есть 2 основные последовательности - Sequence и FrozenSequence.
+[ISequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/ISequence.cs) additionally allows adding them.
+
+[IReadOnlySequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/IReadOnlySequence.cs) inherits from [IReadOnlyCollection](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.ireadonlycollection-1?view=net-9.0) and [IParallelEnumerable](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Concurrent/IParallelEnumerable.cs). The [IParallelEnumerable](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Concurrent/IParallelEnumerable.cs) interface allows iterating over the collection in multiple threads simultaneously.
+
+Two main sequences are implemented in Talkie: [Sequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/Sequence.cs) and [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs).
 
 ## Sequence
 
-Sequence - это последовательность которая реализуется из сылочных под и позволяет добавлять элементы в конец, и перебирать их с начала. Наследуется от ISequence. является потокобезопасной только при переборе элементов. При добавлении элементов нужно использовать механизм блокировок, иначе есть риск потерять часть добавляемых элементов из-за гонки потоков.
+[Sequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/Sequence.cs) is a sequence that allows adding elements to the end and iterating over them from the beginning. It implements the [ISequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/ISequence.cs) interface.
 
-Sequence чуть медленнее чем List, но в кучу раз быстрее чем LinkedList. Sequence при этом не выделяет лишней оперативной памяти и не имеет шатерингов. Элементы в нее добавляются всегда за одно и то же время.
+Features:
+
+- Thread-safe only when iterating over elements. When adding elements, locks must be used to avoid race conditions.
+  
+- Slightly slower than [List](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1?view=net-9.0), but much faster than [LinkedList](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.linkedlist-1?view=net-9.0).
+
+- Does not allocate unnecessary memory and does not cause lags when adding elements.
 
 ## FrozenSequence
 
-FrozenSequence - это последовательность которая хранит массив из элементов. При создании новой FrozenSequence, коллекция которая передается в нее дублируется в новый массив, который как раз она и хранит. Наследуется от IReadOnlySequence. является потокобезопасной полностью.
+[FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs) is a sequence that stores an array of elements. It creates a new array by copying data from the provided collection. It implements the [IReadOnlySequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/IReadOnlySequence.cs) interface.
 
-FrozenSequence в переборе быстрее любого массива, List, и тем более LinkedList. Она супер быстрая. Скорость перебора элементов в ней равна скорости перебора элементов в ReadOnlySpan, но при этом она никак не зависит от ref структур.
+Features:
 
-# Правильное использование последовательностей
+- Fully thread-safe.
 
-Talkie содержит продвинутое API для использования последовательностей, чтобы достигать более быстрого, или простого результата в коде. Ниже будут написаны рекомендации, как это делать:
+- Extremely fast when iterating — faster than any array, [List](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1?view=net-9.0), or [LinkedList](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.linkedlist-1?view=net-9.0).
 
-## Linq в последовательностей с не оригинальным типом
+- Iteration speed is comparable to [ReadOnlySpan](https://learn.microsoft.com/en-us/dotnet/api/system.readonlyspan-1?view=net-9.0), but it does not depend on ref-struct.
 
-Может быть такая ситуация когда у нас есть последовательность, например с типом IReadOnlySequence:
+## Sequence Usage Recommendations
 
-```C#
-IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
-```
+1. **Using LINQ with Sequences**
 
-Если ее перебрать на прямую, мы получим куда более низкую производительность итератора в коде как ниже:
+When we have a sequence of type [IReadOnlySequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/IReadOnlySequence.cs), it is recommended to cast it to the original type before iterating. For example:
 
 ```C#
 IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
 
-foreach (var number in numbers) _ = number;
-```
-
-Рекомендуется пытаться кастить последовательность к оригинальному ее типу, каждый раз перед перебором (а еще лучше хранить ее в оригинальном типе):
-
-```C#
-IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
-
-if (numbers is FrozenSequence castedNumbers)
+if (numbers is FrozenSequence<int> castedNumbers)
 {
     foreach (var number in castedNumbers) _ = number;
 }
@@ -63,43 +63,30 @@ else
 }
 ```
 
-Это относится к всем LINQ методам!
-
-Если мы не знаем точный типо последовательности, то нужно использовать Sequencing метод для LINQ операций:
+2. **If the exact type is unknown, use the Sequencing method**
 
 ```C#
 IReadOnlySequence<int> numbers = new FrozenSequence<int>(1, 2, 3);
 
-numbers.Sequencing().ForEach(number => _ number);
+numbers.Sequencing().ForEach(number => _ = number);
 ```
 
-## Перебор FrozenSequence в асинхронном методе
+3. **Iterating over FrozenSequence in an Async Method**
 
-Если мы захотим перебрать FrozenSequence в асинхронном методе, мы не сможем скомпилировать этот код:
+When iterating over a [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs) in an async method, the following approaches can be used:
+
+The [ForEach](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.From.cs) method (the fastest way):
 
 ```C#
 async Task Async()
 {
     var numbers = new FrozenSequence<int>(1, 2, 3);
-
-    foreach (var number in numbers) _ = number;
+    
+    numbers.ForEach(number => _ = number);
 }
 ```
 
-Есть несколько способов решить это проблему:
-
-### Использовать ForEach метод (самый быстрый способ)
-
-```C#
-async Task Async()
-{
-    var numbers = new FrozenSequence<int>(1, 2, 3);
-
-    numbers.ForEach(number => _ number);
-}
-```
-
-### Сделать каст к Enumerable
+4. **Casting to Enumerable**
 
 ```C#
 async Task Async()
@@ -110,64 +97,39 @@ async Task Async()
 }
 ```
 
-## Перечисление последовательности параллельно
+5. **Enumerating the sequence in parallel**
 
-Для того чтобы в Talkie перечислять последовательности параллельно, можно использовать как и стандартный Parallel.ForEach:
-
-```C#
-async Task Async()
-{
-    var numbers = new FrozenSequence<int>(1, 2, 3);
-
-    Parallel.ForEach(numbers, (number, _) => _ number);
-    await Parallel.ForEachAsync(numbers, (number, _) => _ number);
-}
-```
-
-Но лучше всего собственную реализация через Parallelize метод - она куда быстрее:
+For parallel iteration, use the standard [Parallel.ForEach](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel.foreach?view=net-9.0) or the custom Parallelize method:
 
 ```C#
 async Task Async()
 {
     var numbers = new FrozenSequence<int>(1, 2, 3);
 
-    numbers.Parallelize().ForEach((number, _) => _ number);
-    await numbers.Parallelize().ForEachAsync((number, _) => _ number);
+    numbers.Parallelize().ForEach((number, _) => _ = number);
+    await numbers.Parallelize().ForEachAsync((number, _) => _ = number);
 }
 ```
 
-## Правильное создание FrozenSequence
+6. **Properly Creating a FrozenSequence**
 
-Если вы хотите создать новую FrozenSequence, из компилируемой последовательности, используйте стандартный конструктор:
+When creating a new [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.cs) from a static sequence, use the constructor:
 
 ```C#
 var numbers = new FrozenSequence<int>(1, 2, 3);
 ```
 
-Вот так писать нельзя - FrozenSequence сохранит объект на прямую, не дублируя его!
-
-```C#
-var array = new int[] { 1, 2, 3 };
-var numbers = new FrozenSequence<int>(array);
-
-// ...
-
-array[0] = 3;
-```
-
-Для таких ситуаций, как и при создании FrozenSequence не из массива, используйте метод From:
+To avoid keeping a reference to the original array, use the [From](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/FrozenSequence.From.cs) method:
 
 ```C#
 var array = new int[] { 1, 2, 3 };
 
 var numbers = FrozenSequence<int>.From(array);
 
-// ...
-
-array[0] = 3;
+array[0] = 0; // does not change numbers, only array
 ```
 
-Если вы хотите преобразовать один объект в FrozenSequence, используйте метод ToFrozenSequence (такой же есть для Sequence - ToSequence):
+7. To convert an object into a [FrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/SequenceExtensions.ToFrozenSequence.cs), use the [ToFrozenSequence](https://github.com/falko-team/talkie-framework/blob/main/Sources/Falko.Talkie.Core/Sequences/SequenceExtensions.ToFrozenSequence.cs) method:
 
 ```C#
 var array = new int[] { 1, 2, 3 };
